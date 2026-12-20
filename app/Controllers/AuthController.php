@@ -8,6 +8,7 @@ require_once ROOT_PATH . "/app/Models/LoginOtp.php";
 require_once ROOT_PATH . "/app/Services/MailService.php";
 require_once ROOT_PATH . "/app/Models/PasswordResetOtp.php";
 require_once ROOT_PATH . "/app/Models/ActivityLog.php";
+require_once ROOT_PATH . "/app/Helpers/ResponseHelper.php";
 
 class AuthController extends Controller
 {
@@ -478,21 +479,23 @@ class AuthController extends Controller
             $expiresAt
         );
 
-        $mailSent = MailService::sendForgotPasswordOtp($user['email'], $otp);
-
-        if (!$mailSent) {
-            $lastErr = MailService::getLastError();
-            $_SESSION['error'] = "Unable to send password reset OTP." . ($lastErr ? " (Error: {$lastErr})" : " Please try again later.");
-            header("Location: " . BASE_URL . "/forgot-password");
-            exit;
-        }
-
         $this->logActivity($user['id'], 'Password reset OTP sent via email');
 
         $_SESSION['success'] =
             "Password reset OTP has been sent to your registered email address.";
 
         header("Location: " . BASE_URL . "/forgot-password-verify");
+        ResponseHelper::finishRequestAndContinue();
+
+        try {
+            $mailSent = MailService::sendForgotPasswordOtp($user['email'], $otp);
+            if (!$mailSent) {
+                error_log("Forgot password OTP mail failed for {$user['email']}: " . MailService::getLastError());
+            }
+        } catch (Throwable $e) {
+            error_log("Forgot password OTP mail exception for {$user['email']}: " . $e->getMessage());
+        }
+
         exit;
     }
 
@@ -524,19 +527,21 @@ class AuthController extends Controller
 
         $otpModel->createOtp($user['id'], $otp, $expiresAt);
 
-        $mailSent = MailService::sendForgotPasswordOtp($user['email'], $otp);
-
-        if (!$mailSent) {
-            $lastErr = MailService::getLastError();
-            $_SESSION['error'] = "Unable to send password reset code." . ($lastErr ? " (Error: {$lastErr})" : " Please try again later.");
-            header("Location: " . BASE_URL . "/forgot-password-verify");
-            exit;
-        }
-
         $this->logActivity($user['id'], 'Password reset OTP resent via email');
 
         $_SESSION['success'] = "A new password reset verification code has been sent to your registered email address.";
         header("Location: " . BASE_URL . "/forgot-password-verify");
+        ResponseHelper::finishRequestAndContinue();
+
+        try {
+            $mailSent = MailService::sendForgotPasswordOtp($user['email'], $otp);
+            if (!$mailSent) {
+                error_log("Resend forgot password OTP mail failed for {$user['email']}: " . MailService::getLastError());
+            }
+        } catch (Throwable $e) {
+            error_log("Resend forgot password OTP mail exception for {$user['email']}: " . $e->getMessage());
+        }
+
         exit;
     }
 

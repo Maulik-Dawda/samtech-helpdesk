@@ -104,6 +104,7 @@ class MailService
         $mail->Encoding = PHPMailer::ENCODING_BASE64;
         $mail->isHTML(true);
         $mail->Timeout = 10; // Prevent 300s default hang causing 500 timeouts
+        $mail->Timelimit = 15;
 
         $mail->setFrom(
             $fromEmail,
